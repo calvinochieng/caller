@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zero Call</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+</head>
+<body>
+    <div id="app">
+        <header class="app-bar">
+            <div class="app-title"><span class="material-icons">phone</span> Zero Call</div>
+            <div class="app-actions">
+                <div class="status-chip" id="connection-status">Disconnected</div>
+                <button class="icon-btn" onclick="toggleSoundMute()" id="soundToggle" title="Toggle sound">
+                    <span class="material-icons">volume_up</span>
+                </button>
+                <button class="icon-btn" title="Settings" onclick="openSettings()">
+                    <span class="material-icons">settings</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="phone-shell">
+            <section class="profile-card">
+                <div class="avatar"><span class="material-icons">person</span></div>
+                <div class="field-group">
+                    <label for="user-id">Your ID</label>
+                    <div class="input-wrapper">
+                        <span class="material-icons">badge</span>
+                        <input id="user-id" type="text" placeholder="e.g. alice" />
+                        <button class="btn primary" title="Connect" onclick="connectWebSocket()">
+                            <span class="material-icons">link</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+    <!-- Incoming Call Sheet -->
+    <section id="incomingCall" class="incoming-call hidden" aria-live="polite" aria-label="Incoming call">
+        <div class="incoming-backdrop"></div>
+        <div class="incoming-card">
+            <div class="incoming-header">
+                <div class="incoming-badge">
+                    <span class="material-icons">call</span>
+                </div>
+                <button class="icon-btn-transparent" title="Dismiss" onclick="declineIncomingCall()">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+            <div class="incoming-body">
+                <div class="incoming-avatar-ring">
+                    <div class="incoming-avatar">
+                        <span class="material-icons">person</span>
+                    </div>
+                </div>
+                <div class="incoming-info">
+                    <div class="incoming-label">Incoming Call</div>
+                    <div class="incoming-caller-name" id="incomingCallerId">Unknown</div>
+                    <div class="incoming-subtitle">Voice call</div>
+                </div>
+            </div>
+            <div class="incoming-actions">
+                <button class="incoming-btn decline" onclick="declineIncomingCall()" title="Decline (Esc)">
+                    <div class="btn-icon">
+                        <span class="material-icons">call_end</span>
+                    </div>
+                    <span class="btn-label">Decline</span>
+                    <span class="btn-hint">ESC</span>
+                </button>
+                <button class="incoming-btn accept" onclick="acceptIncomingCall()" title="Accept (Enter)">
+                    <div class="btn-icon">
+                        <span class="material-icons">call</span>
+                    </div>
+                    <span class="btn-label">Accept</span>
+                    <span class="btn-hint">ENTER</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+            <!-- Recent Calls default screen -->
+            <section class="logs-card">
+                <div class="section-title"><span class="material-icons">history</span> Recent Calls</div>
+                <ul id="call-log"></ul>
+            </section>
+
+            <!-- Dialer (hidden by default, opens from FAB) -->
+            <section class="dialer-card dialer-sheet hidden" id="dialerSheet" aria-label="Dialer">
+                <div class="dialer-header">
+                    <div class="section-title"><span class="material-icons">dialpad</span> Dialer</div>
+                    <button class="icon-btn" title="Close" onclick="hideDialer()"><span class="material-icons">close</span></button>
+                </div>
+                <div class="field-group">
+                    <label for="callee-id">Callee ID</label>
+                    <div class="input-wrapper">
+                        <span class="material-icons">person_add</span>
+                        <input id="callee-id" type="text" placeholder="e.g. bob" />
+                    </div>
+                </div>
+
+                <div class="keypad" aria-label="Dial pad">
+                    <button class="key" onclick="dialAppend('1')">1</button>
+                    <button class="key" onclick="dialAppend('2')">2</button>
+                    <button class="key" onclick="dialAppend('3')">3</button>
+                    <button class="key" onclick="dialAppend('4')">4</button>
+                    <button class="key" onclick="dialAppend('5')">5</button>
+                    <button class="key" onclick="dialAppend('6')">6</button>
+                    <button class="key" onclick="dialAppend('7')">7</button>
+                    <button class="key" onclick="dialAppend('8')">8</button>
+                    <button class="key" onclick="dialAppend('9')">9</button>
+                    <button class="key" onclick="dialAppend('*')">*</button>
+                    <button class="key" onclick="dialAppend('0')">0</button>
+                    <button class="key" onclick="dialAppend('#')">#</button>
+                </div>
+
+                <div class="keypad-actions">
+                    <button class="btn icon" title="Backspace" onclick="dialBackspace()"><span class="material-icons">backspace</span></button>
+                    <button class="btn icon" title="Clear" onclick="dialClear()"><span class="material-icons">close</span></button>
+                </div>
+
+                <div class="actions">
+                    <button class="fab call" onclick="startCall()" title="Call">
+                        <span class="material-icons">call</span>
+                    </button>
+                    <button class="fab hangup" onclick="hangUp()" title="Hang up">
+                        <span class="material-icons">call_end</span>
+                    </button>
+                </div>
+            </section>
+
+            
+        </main>
+
+        <!-- Call Audio Elements -->
+        <audio id="remoteAudio" autoplay></audio>
+        <audio id="ringtoneAudio" loop>
+            <source src="sounds/ringtone.mp3" type="audio/mpeg">
+        </audio>
+        <audio id="outgoingAudio" loop>
+            <source src="sounds/calling.mp3" type="audio/mpeg">
+        </audio>
+        <audio id="endCallAudio">
+            <source src="sounds/endcall.mp3" type="audio/mpeg">
+        </audio>
+    </div>
+
+    <!-- Floating Dialer Button -->
+    <button class="fab fab-floating" title="Open dialer" onclick="showDialer()">
+        <span class="material-icons">dialpad</span>
+    </button>
+
+    <!-- Call Status Sheet -->
+    <section id="callStatus" class="call-status hidden" aria-live="polite" aria-label="Call status">
+        <div class="call-backdrop"></div>
+        <div class="call-card">
+            <div class="call-header">
+                <button class="icon-btn-transparent" title="Minimize" onclick="minimizeCall()">
+                    <span class="material-icons">remove</span>
+                </button>
+                <div id="callTimer" class="call-timer"></div>
+            </div>
+            
+            <div class="call-body">
+                <div class="call-avatar-container">
+                    <div class="call-avatar-ring">
+                        <div class="call-avatar">
+                            <span class="material-icons">person</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="call-info">
+                    <div class="call-peer-name" id="callStatusPeer">Peer</div>
+                    <div class="call-status-label" id="callStatusText">Calling...</div>
+                    <div class="call-timer-display" id="callTimer"></div>
+                </div>
+            </div>
+            
+            <div class="call-actions">
+                <button id="callActionButton" class="call-action-btn end" onclick="endCurrentCall()" title="End call">
+                    <div class="action-icon">
+                        <span id="callActionIcon" class="material-icons">call_end</span>
+                    </div>
+                    <span id="callActionLabel">End Call</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ID Setup / Settings Modal -->
+    <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="settingsTitle"><span class="material-icons">manage_accounts</span> Account</div>
+                <button class="icon-btn" onclick="closeSettings()" title="Close"><span class="material-icons">close</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="field-group">
+                    <label for="settings-user-id">Your ID (phone or username)</label>
+                    <div class="input-wrapper">
+                        <span class="material-icons">badge</span>
+                        <input id="settings-user-id" type="text" placeholder="e.g. 0700000000" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn ghost" onclick="closeSettings()">Cancel</button>
+                <button class="btn ghost" onclick="resetCallState()" title="Reset signaling">Reset</button>
+                <button class="btn primary large" onclick="saveSettings()"><span class="material-icons">save</span></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+      // Prompt for mic permission on load in some browsers
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+          stream.getTracks().forEach(t => t.stop());
+        }).catch(() => {});
+      }
+    </script>
+</body>
+</html>
