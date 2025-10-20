@@ -941,8 +941,23 @@ async function startCall(calleeId, isCaller = true) {
     localPeerConnection = new RTCPeerConnection({
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-      ]
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun3.l.google.com:19302' },
+        { urls: 'stun:stun4.l.google.com:19302' },
+        // Add a free TURN server for reliable connectivity
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        }
+      ],
+      iceCandidatePoolSize: 10
     });
 
     localStream.getTracks().forEach(track => localPeerConnection.addTrack(track, localStream));
@@ -973,6 +988,31 @@ async function startCall(calleeId, isCaller = true) {
     localPeerConnection.oniceconnectionstatechange = () => {
       const iceState = localPeerConnection.iceConnectionState;
       console.log('[Caller] ICE connection state:', iceState);
+      
+      // Add better handling of ICE connection states
+      switch (iceState) {
+        case 'checking':
+          setCallStatus('Connecting...');
+          break;
+        case 'connected':
+        case 'completed':
+          console.log('[ICE] Connection established');
+          break;
+        case 'failed':
+          console.error('[ICE] Connection failed - trying to restart ICE');
+          localPeerConnection.restartIce();
+          break;
+        case 'disconnected':
+          console.warn('[ICE] Connection lost - checking for recovery');
+          // Wait briefly to see if connection recovers
+          setTimeout(() => {
+            if (localPeerConnection?.iceConnectionState === 'disconnected') {
+              console.error('[ICE] Connection did not recover');
+              endCurrentCall();
+            }
+          }, 5000);
+          break;
+      }
     };
     
     localPeerConnection.onconnectionstatechange = () => {
